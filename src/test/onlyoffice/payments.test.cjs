@@ -88,6 +88,12 @@ test("refresh keeps checks by ID through reordering, removal and return", () => 
         ["payEvt", "payEvtMontant"], "montant", "Sum", "Total (centimes)"]);
     const tracking = sheets.get("Suivi esup-pay");
     const payments = sheets.get("Paiements esup-pay");
+    payments.GetRange("J1").SetValue(source);
+    payments.GetRange("J2").SetValue("legacy-workbook-id");
+    assert.equal(vm.runInContext("readWorkbookSource().id", context), "legacy-workbook-id");
+    payments.GetRange("K1").SetValue("Commentaire");
+    payments.GetRange("K2").SetValue("Pointé");
+    payments.GetRange("L2").SetValue("=G2/100");
     tracking.GetRange("B2").SetValue("☑");
     tracking.GetRange("K1").Clear();
     tracking.GetRange("A2").SetValue("'0001");
@@ -95,6 +101,8 @@ test("refresh keeps checks by ID through reordering, removal and return", () => 
     const refreshes = [];
     let address = "$A$1:$H$3";
     let observedAmount;
+    let customAddress = "$A$1:$L$3";
+    let customRefreshes = 0;
     Api.GetAllPivotTables = () => [{
         GetSource: () => ({
             GetWorksheet: () => ({ GetName: () => "Paiements esup-pay" }),
@@ -107,27 +115,45 @@ test("refresh keeps checks by ID through reordering, removal and return", () => 
         },
         RefreshTable: () => refreshes.push(address)
     }, {
+        GetSource: () => ({
+            GetWorksheet: () => ({ GetName: () => "Paiements esup-pay" }),
+            GetAddress: () => customAddress
+        }),
+        SetSource: range => { customAddress = range.address; },
+        RefreshTable: () => { customRefreshes++; }
+    }, {
         GetSource: () => ({ GetWorksheet: () => ({ GetName: () => "Autre source" }) }),
         RefreshTable: () => assert.fail("Unrelated pivot must not be refreshed")
     }];
     const updated = sync(source, "1234567890123456789", "0003", "0001");
     assert.equal(updated.added, 1);
-    assert.equal(updated.pivots, 1);
+    assert.equal(updated.pivots, 2);
+    assert.equal(customAddress, "A1:L4");
+    assert.equal(payments.GetRange("I1").GetValue(), "Réservé esup-pay I");
+    assert.equal(payments.GetRange("J1").GetValue(), "Réservé esup-pay J");
+    assert.equal(payments.GetRange("J2").GetValue(), "");
+    assert.equal(vm.runInContext("readWorkbookSource().id", context), "legacy-workbook-id");
     assert.equal(updated.pivotErrors, 0);
     assert.equal(observedAmount, 1200);
     assert.deepEqual(refreshes, ["A1:H4"]);
-    assert.equal(sync(source, "1234567890123456789", "0003", "0001").pivots, 1);
+    assert.equal(sync(source, "1234567890123456789", "0003", "0001").pivots, 2);
+    assert.equal(customRefreshes, 1);
     assert.deepEqual(refreshes, ["A1:H4", "A1:H4"]);
-    assert.equal(payments.GetRange("H2").GetValue(), "1234567890123456789");
+    assert.equal(payments.GetRange("H2").GetValue(), "0001");
+    assert.equal(payments.GetRange("K2").GetValue(), "Pointé");
+    assert.equal(payments.GetRange("L2").GetValue(), "=G2/100");
     assert.equal(tracking.GetRange("A2").GetValue(), "0001");
     assert.equal(tracking.GetRange("B2").GetValue(), "☑");
     assert.equal(tracking.GetRange("B4").GetValue(), "☐");
 
     assert.equal(sync(source).imported, 0);
-    assert.equal(refreshes.at(-1), "A1:H2");
-    assert.equal(observedAmount, "");
-    assert.equal(payments.GetRange("H4").GetValue(), "");
+    assert.equal(refreshes.at(-1), "A1:H4");
+    assert.equal(payments.GetRange("G2").GetValue(), "");
+    assert.equal(payments.GetRange("H4").GetValue(), "0003");
+    assert.equal(payments.GetRange("K2").GetValue(), "Pointé");
     assert.equal(sync(source, "0001").added, 0);
+    assert.equal(payments.GetRange("G2").GetValue(), 1200);
+    assert.equal(payments.GetRange("K2").GetValue(), "Pointé");
     assert.equal(tracking.GetRange("B2").GetValue(), "☑");
     assert.ok(sync(source.replace("/1/", "/2/"), "0001").error);
     assert.equal(created.length, 5);
