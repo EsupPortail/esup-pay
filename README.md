@@ -54,7 +54,21 @@ Chaque événement dispose d’un jeton valable 90 jours. Le jeton est affiché 
 
 #### Plugin ONLYOFFICE Docs
 
-Le plugin esup-pay est dans `src/main/onlyoffice` et cible ONLYOFFICE Docs 9.1 ou ultérieur. Depuis la racine du dépôt, générer l’archive d’installation avec les commandes suivantes.
+Le plugin esup-pay cible ONLYOFFICE Docs 9.1 ou ultérieur. Le WAR sert son manifeste et ses fichiers à partir de `/resources/onlyoffice/`. Pour essayer le plugin depuis Seafile, ouvrir un XLSX en édition puis ouvrir la console du navigateur. Dans le menu des contextes d’exécution JavaScript, quitter le contexte principal de Seafile (souvent nommé `top`) et sélectionner `frameEditor`, le contexte de l’iframe de l’éditeur ONLYOFFICE.
+
+Exécuter la commande suivante dans ce contexte en remplaçant le domaine par celui d’esup-pay. Si esup-pay est déployé sous un préfixe, l’ajouter avant `/resources`.
+
+```javascript
+Asc.editor.installDeveloperPlugin(
+    "https://esup-pay.example.org/resources/onlyoffice/config.json"
+);
+```
+
+Le plugin apparaît dans l’onglet **Modules complémentaires** du navigateur utilisé pour l’essai. Pour un déploiement partagé, déclarer la même URL dans `editorConfig.plugins.pluginsData` si l’intégration le permet, ou installer le plugin sur le serveur ONLYOFFICE Docs. L’installation via la console ne configure pas le démarrage automatique.
+
+Le manifeste et les fichiers statiques du plugin sont accessibles sans SSO et autorisés en CORS. Si le proxy impose un SSO ou des restrictions d’affichage dans une iframe, il doit laisser passer `/resources/onlyoffice/` et autoriser l’intégration du panneau dans l’éditeur. L’export des paiements reste protégé par le jeton Bearer.
+
+Pour une installation depuis une archive, générer le fichier depuis la racine du dépôt.
 
 ```sh
 mkdir -p target

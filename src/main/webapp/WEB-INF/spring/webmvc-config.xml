@@ -30,6 +30,13 @@
         <context:include-filter expression="org.springframework.stereotype.Controller" type="annotation"/>
     </context:component-scan>
 
+    <mvc:cors>
+        <mvc:mapping path="/resources/onlyoffice/**" allowed-origins="*" allowed-methods="GET,HEAD" />
+    </mvc:cors>
+
+    <mvc:resources location="classpath:/onlyoffice-plugin/" mapping="/resources/onlyoffice/**"
+                   order="0" cache-period="0" />
+
     <mvc:resources location="/, classpath:/META-INF/web-resources/" mapping="/resources/**" order="1">
     	<mvc:cache-control cache-public="true" max-age="86400"/>
     	<mvc:resource-chain resource-cache="true">
