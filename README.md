@@ -158,10 +158,11 @@ Puis firefox http://localhost:8080
 mvn clean package
 ```
 
+Cette commande construit le WAR sans exécuter les tests. Docker n’est pas requis.
 
 ### Tests automatisés
 
-Exécuter `mvn test` avec un démon Docker accessible. Les tests des dépôts utilisent
+Exécuter `mvn test -DskipTests=false` avec un démon Docker accessible. Les tests des dépôts utilisent
 Testcontainers pour démarrer un PostgreSQL 14 isolé sur un port disponible, puis
 le supprimer en fin de suite. L'image `postgres:14` est téléchargée au premier
 lancement si nécessaire. La base configurée pour l'application n'est pas utilisée.
