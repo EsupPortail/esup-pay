@@ -21,6 +21,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.security.Principal;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -75,33 +76,36 @@ public class PaymentExportController {
     }
 
     @GetMapping(SETTINGS)
-    @PreAuthorize("hasPermission(#id, 'manage')")
+    @PreAuthorize("hasPermission(#id, 'view')")
     @Transactional(readOnly = true)
-    public String settings(@PathVariable Long id, Model model, HttpServletResponse response) {
+    public String settings(@PathVariable Long id, Principal principal, Model model, HttpServletResponse response) {
         PayEvt event = requireEvent(id, LockModeType.NONE);
-        return renderSettings(event, entities.find(PaymentExportToken.class, id), model, response);
+        var key = new PaymentExportToken.Key(id, principal.getName());
+        return renderSettings(event, entities.find(PaymentExportToken.class, key), model, response);
     }
 
     @PostMapping(SETTINGS)
-    @PreAuthorize("hasPermission(#id, 'manage')")
+    @PreAuthorize("hasPermission(#id, 'view')")
     @Transactional
-    public String generate(@PathVariable Long id, Model model, HttpServletResponse response) {
+    public String generate(@PathVariable Long id, Principal principal, Model model, HttpServletResponse response) {
         PayEvt event = requireEvent(id, LockModeType.PESSIMISTIC_WRITE);
         byte[] secret = new byte[32];
         RANDOM.nextBytes(secret);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(secret);
-        var credential = new PaymentExportToken(id, digest(token), Instant.now().plus(90, ChronoUnit.DAYS));
+        var credential = new PaymentExportToken(new PaymentExportToken.Key(id, principal.getName()),
+            digest(token), Instant.now().plus(90, ChronoUnit.DAYS));
         entities.merge(credential);
         model.addAttribute("authorization", "Bearer " + token);
         return renderSettings(event, credential, model, response);
     }
 
     @PostMapping(SETTINGS + "/revoke")
-    @PreAuthorize("hasPermission(#id, 'manage')")
+    @PreAuthorize("hasPermission(#id, 'view')")
     @Transactional
-    public String revoke(@PathVariable Long id) {
+    public String revoke(@PathVariable Long id, Principal principal) {
         requireEvent(id, LockModeType.PESSIMISTIC_WRITE);
-        PaymentExportToken credential = entities.find(PaymentExportToken.class, id);
+        var key = new PaymentExportToken.Key(id, principal.getName());
+        PaymentExportToken credential = entities.find(PaymentExportToken.class, key);
         if (credential != null) {
             entities.remove(credential);
         }
@@ -115,10 +119,15 @@ public class PaymentExportController {
                          HttpServletResponse response) throws IOException {
         response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
         var bearer = BEARER.matcher(authorization);
-        PaymentExportToken credential = bearer.matches() ? entities.find(PaymentExportToken.class, id) : null;
-        if (credential == null || !credential.getExpiresAt().isAfter(Instant.now())
-                || !MessageDigest.isEqual(credential.getDigest().getBytes(StandardCharsets.US_ASCII),
-                                          digest(bearer.group(1)).getBytes(StandardCharsets.US_ASCII))) {
+        if (!bearer.matches() || entities.createQuery("""
+                select 1 from PaymentExportToken token
+                where token.key.eventId = :eventId and token.digest = :digest and token.expiresAt > :now
+                """, Integer.class)
+                .setParameter("eventId", id)
+                .setParameter("digest", digest(bearer.group(1)))
+                .setParameter("now", Instant.now())
+                .setMaxResults(1)
+                .getResultList().isEmpty()) {
             response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             return;

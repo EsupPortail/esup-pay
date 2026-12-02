@@ -17,17 +17,47 @@
  */
 package org.esupportail.pay.domain;
 
+import java.io.Serializable;
 import java.time.Instant;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Embeddable;
+import jakarta.persistence.EmbeddedId;
 import jakarta.persistence.Entity;
-import jakarta.persistence.Id;
+import jakarta.persistence.Index;
+import jakarta.persistence.Table;
+import lombok.EqualsAndHashCode;
 
 @Entity
+@Table(name = "payment_export_user_token", indexes = {
+    @Index(name = "payment_export_user_token_lookup", columnList = "event_id, digest", unique = true)
+})
 public class PaymentExportToken {
 
-    @Id
-    private Long eventId;
+    @Embeddable
+    @EqualsAndHashCode
+    public static class Key implements Serializable {
+        @Column(name = "event_id", nullable = false)
+        private Long eventId;
+
+        @Column(nullable = false)
+        private String username;
+
+        protected Key() {
+        }
+
+        public Key(Long eventId, String username) {
+            this.eventId = eventId;
+            this.username = username;
+        }
+
+        public Long getEventId() {
+            return eventId;
+        }
+    }
+
+    @EmbeddedId
+    private Key key;
 
     @Column(nullable = false, length = 64)
     private String digest;
@@ -38,10 +68,14 @@ public class PaymentExportToken {
     protected PaymentExportToken() {
     }
 
-    public PaymentExportToken(Long eventId, String digest, Instant expiresAt) {
-        this.eventId = eventId;
+    public PaymentExportToken(Key key, String digest, Instant expiresAt) {
+        this.key = key;
         this.digest = digest;
         this.expiresAt = expiresAt;
+    }
+
+    public Key getKey() {
+        return key;
     }
 
     public String getDigest() {

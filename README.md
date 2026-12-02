@@ -46,11 +46,11 @@ Pour des configurations avancées, il est également possible de modifier les fi
 
 ### Export des paiements pour ONLYOFFICE
 
-Dans la liste des paiements d’un événement, un gestionnaire peut ouvrir **Export ONLYOFFICE** et générer un jeton. L’écran affiche l’URL et la valeur de l’en-tête `Authorization` à configurer dans le connecteur. L’URL est construite à partir de la valeur publique HTTPS de `esup-pay.url`.
+Dans la liste des paiements d’un événement, chaque usager autorisé à consulter les paiements peut ouvrir **Export ONLYOFFICE** et générer son jeton personnel. L’écran affiche l’URL et la valeur de l’en-tête `Authorization` à configurer dans le connecteur. L’URL est construite à partir de la valeur publique HTTPS de `esup-pay.url`.
 
 Le connecteur appelle l’URL par GET avec l’en-tête `Authorization: Bearer <jeton>`. La réponse contient les paiements réussis de l’événement en CSV UTF-8 séparé par des points-virgules. Importez la colonne `ID transaction` comme du texte pour conserver les identifiants tels quels. Un jeton manquant, invalide ou expiré donne une réponse HTTP 401.
 
-Chaque événement dispose d’un jeton valable 90 jours. Le jeton est affiché à sa création et peut être remplacé ou révoqué depuis le même écran. Le proxy doit transmettre l’en-tête `Authorization` jusqu’à esup-pay et laisser la route `/api/payment-exports/*/payments.csv` atteindre l’application sans imposer de session SSO. Un connecteur côté serveur peut appeler directement cette route et y conserver le jeton.
+Chaque usager dispose d’un jeton par événement, valable 90 jours. Il est affiché à sa création et son titulaire peut le remplacer ou le révoquer depuis le même écran sans affecter les autres usagers. Les anciens jetons partagés par événement cessent de fonctionner après la mise à jour. Chaque usager doit générer son jeton et le saisir dans le plugin. Sur un poste partagé, utiliser des profils de navigateur distincts ou laisser l’enregistrement du jeton désactivé. Le proxy doit transmettre l’en-tête `Authorization` jusqu’à esup-pay et laisser la route `/api/payment-exports/*/payments.csv` atteindre l’application sans imposer de session SSO. Un connecteur côté serveur peut appeler directement cette route et y conserver le jeton.
 
 #### Plugin ONLYOFFICE Docs
 

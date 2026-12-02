@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.TypedQuery;
 import org.esupportail.pay.domain.PayEvt;
 import org.esupportail.pay.domain.PaymentExportToken;
 import org.esupportail.pay.repository.PayTransactionLogRepository;
@@ -50,15 +51,17 @@ public class PaymentExportControllerTest {
         secondEvent.setId(2L);
 
         Map<Long, PayEvt> events = Map.of(1L, firstEvent, 2L, secondEvent);
-        Map<Long, PaymentExportToken> credentials = new HashMap<>();
+        Map<PaymentExportToken.Key, PaymentExportToken> credentials = new HashMap<>();
         EntityManager entities = (EntityManager) Proxy.newProxyInstance(getClass().getClassLoader(),
             new Class<?>[]{EntityManager.class}, (proxy, method, args) -> switch (method.getName()) {
                 case "find" -> (args[0] == PayEvt.class ? events : credentials).get(args[1]);
                 case "merge" -> {
-                    credentials.put(1L, (PaymentExportToken) args[0]);
-                    yield args[0];
+                    var credential = (PaymentExportToken) args[0];
+                    credentials.put(credential.getKey(), credential);
+                    yield credential;
                 }
-                case "remove" -> credentials.remove(1L);
+                case "remove" -> credentials.remove(((PaymentExportToken) args[0]).getKey());
+                case "createQuery" -> exportLookup(credentials);
                 default -> throw new UnsupportedOperationException(method.getName());
             });
         PayTransactionLogRepository transactions = (PayTransactionLogRepository) Proxy.newProxyInstance(
@@ -81,7 +84,7 @@ public class PaymentExportControllerTest {
             .header("Access-Control-Request-Headers", "authorization")).andReturn().getResponse().getStatus());
 
         var first = new ExtendedModelMap();
-        controller.generate(1L, first, new MockHttpServletResponse());
+        controller.generate(1L, () -> "alice", first, new MockHttpServletResponse());
         String bearer = (String) first.get("authorization");
         assertEquals("https://pay.example.org" + path, first.get("exportUrl"));
         assertEquals(401, mvc.perform(get(path).param("token", bearer.substring(7))).andReturn().getResponse().getStatus());
@@ -92,17 +95,44 @@ public class PaymentExportControllerTest {
         assertEquals(200, download.getStatus());
         assertEquals(pluginOrigin, download.getHeader("Access-Control-Allow-Origin"));
 
+        var second = new ExtendedModelMap();
+        controller.generate(1L, () -> "bob", second, new MockHttpServletResponse());
+        String secondBearer = (String) second.get("authorization");
+        assertNotEquals(bearer, secondBearer);
+        assertEquals(200, mvc.perform(get(path).header("Authorization", bearer)).andReturn().getResponse().getStatus());
+
         var replacement = new ExtendedModelMap();
-        controller.generate(1L, replacement, new MockHttpServletResponse());
+        controller.generate(1L, () -> "alice", replacement, new MockHttpServletResponse());
         String newBearer = (String) replacement.get("authorization");
         assertNotEquals(bearer, newBearer);
         assertEquals(401, mvc.perform(get(path).header("Authorization", bearer)).andReturn().getResponse().getStatus());
 
-        controller.revoke(1L);
+        controller.revoke(1L, () -> "alice");
         assertEquals(401, mvc.perform(get(path).header("Authorization", newBearer)).andReturn().getResponse().getStatus());
-        controller.generate(1L, replacement, new MockHttpServletResponse());
-        credentials.put(1L, new PaymentExportToken(1L, credentials.get(1L).getDigest(), Instant.EPOCH));
+        controller.generate(1L, () -> "alice", replacement, new MockHttpServletResponse());
+        var aliceKey = new PaymentExportToken.Key(1L, "alice");
+        credentials.put(aliceKey, new PaymentExportToken(aliceKey, credentials.get(aliceKey).getDigest(), Instant.EPOCH));
+        assertEquals(200, mvc.perform(get(path).header("Authorization", secondBearer)).andReturn().getResponse().getStatus());
         assertEquals(401, mvc.perform(get(path).header("Authorization", replacement.get("authorization")))
             .andReturn().getResponse().getStatus());
+    }
+
+    private TypedQuery<?> exportLookup(Map<PaymentExportToken.Key, PaymentExportToken> credentials) {
+        Map<String, Object> parameters = new HashMap<>();
+        return (TypedQuery<?>) Proxy.newProxyInstance(getClass().getClassLoader(),
+            new Class<?>[]{TypedQuery.class}, (proxy, method, args) -> switch (method.getName()) {
+                case "setParameter" -> {
+                    parameters.put((String) args[0], args[1]);
+                    yield proxy;
+                }
+                case "setMaxResults" -> proxy;
+                case "getResultList" -> credentials.entrySet().stream()
+                    .filter(entry -> entry.getKey().getEventId().equals(parameters.get("eventId")))
+                    .map(Map.Entry::getValue)
+                    .filter(token -> token.getDigest().equals(parameters.get("digest")))
+                    .filter(token -> token.getExpiresAt().isAfter((Instant) parameters.get("now")))
+                    .map(token -> 1).toList();
+                default -> throw new UnsupportedOperationException(method.getName());
+            });
     }
 }

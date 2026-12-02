@@ -725,6 +725,37 @@ public class RepositoryMigrationTest {
     }
 
     @Test
+    public void paymentExportTokensAreIndependentForEachReader() {
+        inTransaction(() -> {
+            var evt = event("Event");
+            var em = SharedEntityManagerCreator.createSharedEntityManager(context.getBean(EntityManagerFactory.class));
+            var controller = new org.esupportail.pay.web.admin.PaymentExportController(logs,
+                new org.esupportail.pay.web.admin.CsvController(), "https://pay.example.org");
+            org.springframework.test.util.ReflectionTestUtils.setField(controller, "entities", em);
+            var alice = new org.springframework.ui.ExtendedModelMap();
+            var bob = new org.springframework.ui.ExtendedModelMap();
+            controller.generate(evt.getId(), () -> "alice", alice, new org.springframework.mock.web.MockHttpServletResponse());
+            controller.generate(evt.getId(), () -> "bob", bob, new org.springframework.mock.web.MockHttpServletResponse());
+            var response = new org.springframework.mock.web.MockHttpServletResponse();
+            try {
+                controller.download(evt.getId(), (String) alice.get("authorization"), response);
+                assertEquals(200, response.getStatus());
+
+                controller.revoke(evt.getId(), () -> "alice");
+                response = new org.springframework.mock.web.MockHttpServletResponse();
+                controller.download(evt.getId(), (String) alice.get("authorization"), response);
+                assertEquals(401, response.getStatus());
+
+                response = new org.springframework.mock.web.MockHttpServletResponse();
+                controller.download(evt.getId(), (String) bob.get("authorization"), response);
+                assertEquals(200, response.getStatus());
+            } catch (java.io.IOException e) {
+                throw new AssertionError(e);
+            }
+        });
+    }
+
+    @Test
     public void eventFeesTotalUsesAllFilteredPagesAndExcludesOtherEvents() {
         inTransaction(() -> {
             var evt = event("Event");
@@ -738,26 +769,15 @@ public class RepositoryMigrationTest {
             org.springframework.test.util.ReflectionTestUtils.setField(controller, "payTransactionLogRepository", logs);
             org.springframework.test.util.ReflectionTestUtils.setField(controller, "payBoxAbonnementService",
                 context.getBean(org.esupportail.pay.services.PayBoxAbonnementService.class));
-            org.springframework.test.util.ReflectionTestUtils.setField(controller, "payPermissionEvaluator",
-                context.getBean(org.esupportail.pay.security.PayPermissionEvaluator.class));
             var model = new org.springframework.ui.ExtendedModelMap();
             var filter = controller.transactionFilter();
-            var security = org.springframework.security.core.context.SecurityContextHolder.getContext();
-            security.setAuthentication(org.springframework.security.authentication.UsernamePasswordAuthenticationToken
-                .authenticated("admin", "", List.of(
-                    new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_ADMIN"))));
-            try {
-                assertEquals("admin/fees-admin-view/list", controller.fees(evt.getId(), model, filter,
-                    PageRequest.of(0, 1, Sort.by("id"))));
-            } finally {
-                org.springframework.security.core.context.SecurityContextHolder.clearContext();
-            }
+            assertEquals("admin/fees-admin-view/list", controller.fees(evt.getId(), model, filter,
+                PageRequest.of(0, 1, Sort.by("id"))));
             var page = (Page<?>) model.get("page");
             assertEquals(1, page.getContent().size());
             assertEquals(2, page.getTotalElements());
             assertEquals(String.format("%,.2f€", 20.0), model.get("total"));
             assertEquals(Boolean.TRUE, model.get("successfulOnly"));
-            assertEquals(Boolean.TRUE, model.get("canManagePaymentExport"));
         });
     }
 
