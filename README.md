@@ -74,7 +74,7 @@ Pour une installation depuis une archive, générer le fichier depuis la racine 
 
 ```sh
 mkdir -p target
-(cd src/main/onlyoffice && zip -j ../../../target/esup-pay-onlyoffice.plugin config.json index.html payments.js plugin.js icon.png icon@2x.png)
+(cd src/main/onlyoffice && zip ../../../target/esup-pay-onlyoffice.plugin config.json index.html payments.js plugin.js icon.png icon@2x.png translations/langs.json)
 ```
 
 L’administrateur ONLYOFFICE Docs peut déployer les fichiers dans un sous-dossier de `sdkjs-plugins` ou déclarer l’URL du manifeste dans `editorConfig.plugins.pluginsData`. Voir le [guide d’installation ONLYOFFICE Docs](https://api.onlyoffice.com/docs/plugins/development-workflow/installing-and-testing/docs-on-premises-installation).

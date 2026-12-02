@@ -351,6 +351,7 @@
 					<include>icon@2x.png</include>
 					<include>payments.js</include>
 					<include>plugin.js</include>
+					<include>translations/langs.json</include>
 				</includes>
 			</resource>
 		</resources>
