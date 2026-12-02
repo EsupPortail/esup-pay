@@ -14,22 +14,30 @@ function worksheet() {
     return {
         SetColumnWidth() {},
         GetUsedRange() {
-            return { GetRowsCount: () => Math.max(1, ...[...cells.keys()].map(key => Number(key.slice(1)))) };
+            return { GetRowsCount: () => Math.max(1, ...[...cells.keys()].map(key => Number(key.match(/\d+$/)[0]))) };
         },
         GetRange(address) {
             const [first, last = first] = address.split(":");
-            const column = first.charCodeAt(0);
-            const firstRow = Number(first.slice(1));
-            const lastRow = Number(last.slice(1));
+            const parse = cell => {
+                const [, letters, row] = /^([A-Z]+)([0-9]+)$/.exec(cell);
+                return [[...letters].reduce((col, letter) => col * 26 + letter.charCodeAt(0) - 64, 0), Number(row)];
+            };
+            const [column, firstRow] = parse(first);
+            const [lastColumn, lastRow] = parse(last);
+            const letters = col => col <= 26 ? String.fromCharCode(64 + col)
+                : letters(Math.floor((col - 1) / 26)) + letters((col - 1) % 26 + 1);
             const keys = Array.from({ length: lastRow - firstRow + 1 }, (_, row) =>
-                Array.from({ length: last.charCodeAt(0) - column + 1 }, (_, col) =>
-                    String.fromCharCode(column + col) + (firstRow + row)));
+                Array.from({ length: lastColumn - column + 1 }, (_, col) =>
+                    letters(column + col) + (firstRow + row)));
             return {
                 address,
                 SetNumberFormat() {},
                 GetValidation: () => ({ Add() {}, SetInCellDropdown() {} }),
                 GetValue() {
-                    const values = keys.map(row => row.map(key => cells.get(key) ?? ""));
+                    const values = keys.map(row => row.map(key => {
+                        const value = cells.get(key) ?? "";
+                        return typeof value === "string" && value.startsWith("=") ? 12 : value;
+                    }));
                     return first === last ? values[0][0] : values;
                 },
                 SetValue(data) {
@@ -39,8 +47,13 @@ function worksheet() {
                     }));
                     return true;
                 },
-                Clear() {
-                    keys.flat().forEach(key => cells.delete(key));
+                GetFormula() {
+                    return cells.get(first) ?? "";
+                },
+                Copy(destination) {
+                    const offset = parse(destination.address)[1] - firstRow;
+                    destination.SetValue(cells.get(first).replace(/G(\d+)/g,
+                        (_, row) => "G" + (Number(row) + offset)));
                 }
             };
         }
@@ -49,24 +62,9 @@ function worksheet() {
 
 test("refresh keeps checks by ID through reordering, removal and return", () => {
     const sheets = new Map();
-    const created = [];
     const Api = {
         GetSheet: name => sheets.get(name),
         GetAllPivotTables: () => [],
-        InsertPivotNewWorksheet(range, name) {
-            this.AddSheet(name);
-            created.push([range.address, name]);
-            return {
-                AddFields: options => created.push([...options.rows]),
-                AddDataField(field) {
-                    created.push(field);
-                    return {
-                        SetFunction: aggregation => created.push(aggregation),
-                        SetName: caption => created.push(caption)
-                    };
-                }
-            };
-        },
         AddSheet(name) {
             const sheet = worksheet();
             sheets.set(name, sheet);
@@ -83,20 +81,18 @@ test("refresh keeps checks by ID through reordering, removal and return", () => 
     assert.equal(sync(source).pivots, 0);
     const firstImport = sync(source, "0001", "1234567890123456789");
     assert.equal(firstImport.added, 2);
-    assert.equal(firstImport.pivots, 1);
-    assert.deepEqual(created, [["A1:H3", "Sommes esup-pay"],
-        ["payEvt", "payEvtMontant"], "montant", "Sum", "Total (centimes)"]);
-    const tracking = sheets.get("Suivi esup-pay");
+    assert.equal(firstImport.pivots, 0);
+    assert.deepEqual([...sheets.keys()], ["Paiements esup-pay"]);
     const payments = sheets.get("Paiements esup-pay");
-    payments.GetRange("J1").SetValue(source);
-    payments.GetRange("J2").SetValue("legacy-workbook-id");
-    assert.equal(vm.runInContext("readWorkbookSource().id", context), "legacy-workbook-id");
+    assert.equal(payments.GetRange("I1").GetValue(), "");
+    assert.equal(vm.runInContext("readWorkbookSource().source", context), source);
+    payments.GetRange("I1").SetValue("Vérifié");
+    payments.GetRange("I2").SetValue("☑");
     payments.GetRange("K1").SetValue("Commentaire");
     payments.GetRange("K2").SetValue("Pointé");
+    payments.GetRange("L1").SetValue("Euros");
     payments.GetRange("L2").SetValue("=G2/100");
-    tracking.GetRange("B2").SetValue("☑");
-    tracking.GetRange("K1").Clear();
-    tracking.GetRange("A2").SetValue("'0001");
+    payments.GetRange("L3").SetValue("=G3/100");
 
     const refreshes = [];
     let address = "$A$1:$H$3";
@@ -129,10 +125,10 @@ test("refresh keeps checks by ID through reordering, removal and return", () => 
     assert.equal(updated.added, 1);
     assert.equal(updated.pivots, 2);
     assert.equal(customAddress, "A1:L4");
-    assert.equal(payments.GetRange("I1").GetValue(), "Réservé esup-pay I");
-    assert.equal(payments.GetRange("J1").GetValue(), "Réservé esup-pay J");
-    assert.equal(payments.GetRange("J2").GetValue(), "");
-    assert.equal(vm.runInContext("readWorkbookSource().id", context), "legacy-workbook-id");
+    assert.equal(payments.GetRange("I1").GetValue(), "Vérifié");
+    assert.equal(payments.GetRange("I4").GetValue(), "");
+    assert.equal(payments.GetRange("L4").GetFormula(), "=G4/100");
+    assert.equal(updated.formulaErrors, 0);
     assert.equal(updated.pivotErrors, 0);
     assert.equal(observedAmount, 1200);
     assert.deepEqual(refreshes, ["A1:H4"]);
@@ -141,10 +137,8 @@ test("refresh keeps checks by ID through reordering, removal and return", () => 
     assert.deepEqual(refreshes, ["A1:H4", "A1:H4"]);
     assert.equal(payments.GetRange("H2").GetValue(), "0001");
     assert.equal(payments.GetRange("K2").GetValue(), "Pointé");
-    assert.equal(payments.GetRange("L2").GetValue(), "=G2/100");
-    assert.equal(tracking.GetRange("A2").GetValue(), "0001");
-    assert.equal(tracking.GetRange("B2").GetValue(), "☑");
-    assert.equal(tracking.GetRange("B4").GetValue(), "☐");
+    assert.equal(payments.GetRange("L2").GetFormula(), "=G2/100");
+    assert.equal(payments.GetRange("I2").GetValue(), "☑");
 
     assert.equal(sync(source).imported, 0);
     assert.equal(refreshes.at(-1), "A1:H4");
@@ -154,9 +148,13 @@ test("refresh keeps checks by ID through reordering, removal and return", () => 
     assert.equal(sync(source, "0001").added, 0);
     assert.equal(payments.GetRange("G2").GetValue(), 1200);
     assert.equal(payments.GetRange("K2").GetValue(), "Pointé");
-    assert.equal(tracking.GetRange("B2").GetValue(), "☑");
     assert.ok(sync(source.replace("/1/", "/2/"), "0001").error);
-    assert.equal(created.length, 5);
+    payments.GetRange("L5").SetValue("saisie manuelle");
+    assert.equal(sync(source, "0001", "0004", "0005").added, 2);
+    assert.equal(payments.GetRange("L5").GetValue(), "saisie manuelle");
+    assert.equal(payments.GetRange("L6").GetFormula(), "=G6/100");
+    assert.equal(payments.GetRange("I2").GetValue(), "☑");
+    assert.deepEqual([...sheets.keys()], ["Paiements esup-pay"]);
 });
 
 test("CSV parser validates the format before the workbook is touched", () => {

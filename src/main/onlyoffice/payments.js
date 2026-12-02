@@ -73,59 +73,18 @@ function readPayments(csv) {
 
 // ONLYOFFICE sérialise les commandes et les exécute dans le contexte du classeur.
 function readWorkbookSource() {
-    const tracking = Api.GetSheet("Suivi esup-pay");
     const paid = Api.GetSheet("Paiements esup-pay");
-    const source = tracking ? tracking.GetRange("J1").GetValue() : paid?.GetRange("J1").GetValue();
-    if (typeof source !== "string" || !/^https:\/\//i.test(source)) return null;
-    const legacyId = paid?.GetRange("J1").GetValue() === source ? paid.GetRange("J2").GetValue() : "";
-    return { source, id: tracking?.GetRange("L1").GetValue() || legacyId };
+    if (paid?.GetRange("AD1").GetValue() !== "Connexion esup-pay") return null;
+    return { source: paid.GetRange("AE2").GetValue(), id: paid.GetRange("AE3").GetValue() };
 }
 
 function updateWorkbook() {
     const { source, workbookId, headers, payments } = Asc.scope.paymentExport;
     let paid = Api.GetSheet("Paiements esup-pay");
-    let tracking = Api.GetSheet("Suivi esup-pay");
-
-    const paidMarker = paid?.GetRange("J1").GetValue();
-    const legacyBinding = paidMarker === source;
-    const currentBinding = paidMarker === "Réservé esup-pay J" && tracking;
-    if ((tracking && tracking.GetRange("J1").GetValue() !== source)
-        || (paid && !legacyBinding && !currentBinding)) {
-        return { error: "Une feuille esup-pay existe déjà pour une autre source ou sans lien d’export associé." };
+    if (paid && (paid.GetRange("AD1").GetValue() !== "Connexion esup-pay"
+        || paid.GetRange("AE2").GetValue() !== source)) {
+        return { error: "La feuille Paiements esup-pay est déjà utilisée ou liée à une autre source." };
     }
-
-    const lastTrackingRow = tracking ? tracking.GetUsedRange().GetRowsCount() : 1;
-    const ids = new Set();
-    const corrections = [];
-    const legacy = tracking && tracking.GetRange("K1").GetValue() !== "esup-pay:id-text";
-    if (lastTrackingRow > 1) {
-        const values = tracking.GetRange("A2:A" + lastTrackingRow).GetValue();
-        const rows = Array.isArray(values) ? values : [[values]];
-        for (let index = 0; index < rows.length; index++) {
-            const row = rows[index];
-            let id = Array.isArray(row) ? row[0] : row;
-            if (id === "" || id == null) continue;
-            if (typeof id !== "string") {
-                return { error: "La feuille Suivi contient un ID enregistré comme nombre." };
-            }
-            if (legacy && id.startsWith("'")) {
-                id = id.slice(1);
-                if (!id || /^[\s\x00-\x1f]*[=+@-]/u.test(id)) {
-                    return { error: "La feuille Suivi contient un ancien ID qui doit être corrigé manuellement." };
-                }
-                corrections.push([index + 2, id]);
-            }
-            if (ids.has(id)) {
-                return { error: "La feuille Suivi contient un ID en double." };
-            }
-            ids.add(id);
-        }
-    }
-
-    const newIds = payments.map(row => row[7]).filter(id => !ids.has(id));
-    const nextTrackingRow = lastTrackingRow + 1;
-    const finalTrackingRow = lastTrackingRow + newIds.length;
-    if (finalTrackingRow > 1048576) return { error: "La feuille Suivi a atteint la capacité maximale du classeur." };
 
     // Garder les annotations et les formules utilisateur à la même adresse que leur ID.
     const usedRows = paid ? paid.GetUsedRange().GetRowsCount() : 1;
@@ -135,10 +94,7 @@ function updateWorkbook() {
     const pending = new Map(payments.map(payment => [payment[7], payment]));
     const seen = new Set();
     const data = [];
-    for (let id of slots) {
-        if (legacy && typeof id === "string" && id.startsWith("'") && !pending.has(id) && pending.has(id.slice(1))) {
-            id = id.slice(1);
-        }
+    for (const id of slots) {
         if (id !== "" && (typeof id !== "string" || seen.has(id))) {
             return { error: "La feuille Paiements contient un ID en double ou enregistré comme nombre." };
         }
@@ -147,54 +103,23 @@ function updateWorkbook() {
         data.push(pending.get(id) || ["", "", "", "", "", "", "", id]);
         pending.delete(id);
     }
+    const added = pending.size;
     for (const payment of pending.values()) data.push(payment);
     const lastRow = data.length + 1;
     if (lastRow > 1048576) return { error: "La feuille Paiements a atteint la capacité maximale du classeur." };
 
-    if (!tracking) {
-        tracking = Api.AddSheet("Suivi esup-pay");
-        tracking.GetRange("A1:B1").SetValue([["ID transaction", "Vérifié"]]);
-        tracking.GetRange("J1").SetValue(source);
-        tracking.SetColumnWidth(0, 22);
-        tracking.SetColumnWidth(1, 16);
-    }
-    for (const [row, id] of corrections) {
-        if (tracking.GetRange("A" + row).SetValue(id) === false) {
-            return { error: "ONLYOFFICE a refusé la correction d’un ancien ID dans la feuille Suivi." };
+    const savedId = paid?.GetRange("AE3").GetValue();
+    if (!paid) {
+        paid = Api.AddSheet("Paiements esup-pay");
+        if (paid.GetRange("AD1:AE3").SetValue([
+            ["Connexion esup-pay", ""],
+            ["URL d’export", source],
+            ["Identifiant du classeur", workbookId || ""]
+        ]) === false) {
+            return { error: "ONLYOFFICE a refusé l’enregistrement de la connexion du classeur." };
         }
-    }
-    if (tracking.GetRange("K1").GetValue() !== "esup-pay:id-text") {
-        tracking.GetRange("K1").SetValue("esup-pay:id-text");
-    }
-    if (newIds.length) {
-        const newIdRange = tracking.GetRange("A" + nextTrackingRow + ":A" + finalTrackingRow);
-        newIdRange.SetNumberFormat("@");
-        if (newIdRange.SetValue(newIds.map(id => [id])) === false) {
-            return { error: "ONLYOFFICE a refusé l’ajout des identifiants dans la feuille Suivi." };
-        }
-        const checks = tracking.GetRange("B" + nextTrackingRow + ":B" + finalTrackingRow);
-        const validation = checks.GetValidation();
-        validation.Add("xlValidateList", null, null, "☐,☑");
-        validation.SetInCellDropdown(true);
-        checks.SetValue(newIds.map(() => ["☐"]));
-    }
-
-    const bindingId = workbookId || (legacyBinding ? paid.GetRange("J2").GetValue() : "");
-    if (bindingId && tracking.GetRange("L1").GetValue() !== bindingId
-        && tracking.GetRange("L1").SetValue(bindingId) === false) {
+    } else if (workbookId && workbookId !== savedId && paid.GetRange("AE3").SetValue(workbookId) === false) {
         return { error: "ONLYOFFICE a refusé l’enregistrement de l’identifiant du classeur." };
-    }
-    if (!paid) paid = Api.AddSheet("Paiements esup-pay");
-    if (legacyBinding && paid.GetRange("J2").Clear() === false) {
-        return { error: "ONLYOFFICE a refusé le déplacement des paramètres du classeur." };
-    }
-    // Une source de TCD continue de A jusqu'aux colonnes personnalisées exige un en-tête sur I et J.
-    const reserved = paid.GetRange("I1");
-    if (reserved.GetValue() === "" && reserved.SetValue("Réservé esup-pay I") === false) {
-        return { error: "ONLYOFFICE a refusé l’écriture de l’en-tête I." };
-    }
-    if ((!paidMarker || legacyBinding) && paid.GetRange("J1").SetValue("Réservé esup-pay J") === false) {
-        return { error: "ONLYOFFICE a refusé l’écriture de l’en-tête J." };
     }
     paid.GetRange("A1:H1").SetValue([headers]);
     if (data.length) {
@@ -205,11 +130,29 @@ function updateWorkbook() {
             return { error: "ONLYOFFICE a refusé l’écriture des paiements. Vérifiez les droits d’édition." };
         }
     }
+    let formulaErrors = 0;
+    if (added && slots.length) {
+        const previousRow = slots.length + 1;
+        const columns = [..."IJKLMNOPQRSTUVWXYZ", "AA", "AB", "AC"];
+        for (const column of columns) {
+            if (!paid.GetRange(column + "1").GetValue()) continue;
+            const template = paid.GetRange(column + previousRow);
+            const formula = template.GetFormula();
+            if (typeof formula !== "string" || !formula.startsWith("=") || formula === template.GetValue()) continue;
+            try {
+                for (let row = previousRow + 1; row <= lastRow; row++) {
+                    const destination = paid.GetRange(column + row);
+                    if (destination.GetValue() === "" && !destination.GetFormula()) template.Copy(destination);
+                }
+            } catch {
+                formulaErrors++;
+            }
+        }
+    }
     let pivots = 0;
     let pivotErrors = 0;
     // Une plage avec au moins une ligne sous les en-têtes garde les champs du TCD sur un export vide.
     const pivotLastRow = Math.max(2, lastRow);
-    const pivotRange = paid.GetRange("A1:H" + pivotLastRow);
     for (const pivot of Api.GetAllPivotTables()) {
         try {
             const current = pivot.GetSource();
@@ -227,17 +170,5 @@ function updateWorkbook() {
             pivotErrors++;
         }
     }
-    if (payments.length && !Api.GetSheet("Sommes esup-pay")) {
-        try {
-            const summary = Api.InsertPivotNewWorksheet(pivotRange, "Sommes esup-pay");
-            summary.AddFields({ rows: ["payEvt", "payEvtMontant"] });
-            const total = summary.AddDataField("montant");
-            total.SetFunction("Sum");
-            total.SetName("Total (centimes)");
-            pivots++;
-        } catch {
-            pivotErrors++;
-        }
-    }
-    return { imported: payments.length, added: newIds.length, pivots, pivotErrors };
+    return { imported: payments.length, added, pivots, pivotErrors, formulaErrors };
 }

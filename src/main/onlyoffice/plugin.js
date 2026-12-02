@@ -146,7 +146,10 @@ function refreshPayments(source, token) {
         }
         if (!result || result.error) throw new Error(result?.error || "ONLYOFFICE n’a pas confirmé la mise à jour.");
         status.textContent = result.imported + " paiement(s) actualisé(s), " + result.added
-            + " ajouté(s) au suivi et " + result.pivots + " TCD actualisé(s).";
+            + " nouveau(x) et " + result.pivots + " TCD actualisé(s).";
+        if (result.formulaErrors) {
+            status.textContent += " Certaines formules n’ont pas pu être prolongées.";
+        }
         if (result.pivotErrors) {
             status.textContent += " " + result.pivotErrors + " TCD en erreur. Vérifiez leur plage et leurs droits d’édition.";
         }

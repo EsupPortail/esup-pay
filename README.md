@@ -83,10 +83,17 @@ Si le plugin et esup-pay ont des origines différentes, configurer `esup-pay.onl
 esup-pay.onlyoffice-origins=https://onlyoffice.example.org
 ```
 
-Dans un XLSX ouvert en édition, sélectionner **Plugins → esup-pay**, coller l’URL et le jeton, puis cliquer sur **Actualiser les paiements**. Le plugin efface le jeton du formulaire après la mise à jour et enregistre l’URL de la source dans le XLSX. Il crée deux feuilles.
+Dans un XLSX ouvert en édition, sélectionner **Plugins → esup-pay**, coller l’URL et le jeton, puis cliquer sur **Actualiser les paiements**. Pour un nouveau classeur, le plugin regroupe ses données sur la feuille **Paiements esup-pay**.
 
-- **Paiements esup-pay** contient l’export courant. Les identifiants sont importés comme texte et les montants comme nombres en centimes.
-- **Suivi esup-pay** contient les ID déjà importés et une liste déroulante **Vérifié** avec les choix ☐ et ☑. L’actualisation ajoute les ID nouveaux et préserve les coches existantes même si un paiement disparaît de l’export puis revient. Si vous triez le suivi, triez les deux colonnes ensemble.
+| Zone | Contenu |
+| --- | --- |
+| **A:H** | Paiements importés. Les ID sont conservés en texte et les montants sont en centimes. |
+| **I:AC** | Colonnes personnelles. Ajouter par exemple **Vérifié**, avec les valeurs ☐ et ☑, ou une colonne de calcul. |
+| **AD1:AE3** | Bloc **Connexion esup-pay**. **AE2** contient l’URL d’export et **AE3** l’identifiant du classeur, utilisé pour retrouver le jeton enregistré dans le navigateur. Garder ce bloc hors des tris. Le jeton Bearer reste hors du XLSX. |
+
+À chaque actualisation, les paiements déjà connus conservent leur ligne et les nouveaux ID sont ajoutés en bas. Les saisies personnelles restent associées à leur ID. Lorsqu’une colonne personnelle porte un en-tête et que sa dernière ligne de paiement contient une formule, le plugin la recopie dans les cellules vides des nouvelles lignes. ONLYOFFICE ajuste les références relatives comme lors d’une copie manuelle.
+
+Le plugin utilise le format d’export esup-pay à huit colonnes. Commencer dans un nouveau classeur pour cette version.
 
 **Actualisation à l’ouverture.** Ajouter le GUID du plugin à `editorConfig.plugins.autostart` dans l’intégration ONLYOFFICE, pour les classeurs concernés. Si l’intégration gère aussi le chargement du plugin, déclarer le manifeste dans `pluginsData`.
 
@@ -105,9 +112,10 @@ Au premier import, cocher **Garder le jeton dans ce navigateur pour actualiser �
 
 En coédition, activer cette option sur un seul profil chargé des actualisations. Lorsque le navigateur fournit les Web Locks, le plugin sérialise les actualisations entre les onglets de ce profil. Les collaborateurs peuvent continuer à modifier les coches depuis leur propre session.
 
-**Tableaux croisés dynamiques.** Dès le premier import qui contient des paiements, le plugin crée la feuille **Sommes esup-pay** si elle est disponible. Le TCD regroupe par événement et par tarif (`payEvtMontant`) et additionne les montants effectivement payés, en centimes. Pour créer un TCD avec des colonnes personnelles, actualiser une première fois avec la nouvelle version, donner un en-tête unique à chaque colonne personnelle utilisée, puis sélectionner une plage continue, par exemple `A1:L3` pour inclure K et L. Les en-têtes réservés I et J permettent de traverser ces colonnes. Pour un TCD limité aux données importées, prendre comme source `'Paiements esup-pay'!A1:H<n>`, avec les huit en-têtes et au moins une ligne dessous. Après chaque import, le plugin ajuste la dernière ligne des plages qui partent de A1 et incluent au moins A:H, sans changer leur dernière colonne. Par exemple, A1:L3 devient A1:L4 après l’ajout d’un paiement. Les autres plages sont rafraîchies à taille fixe. La plage source conserve au minimum une ligne sous les en-têtes.
+**Tableaux croisés dynamiques.** Créer le TCD dans ONLYOFFICE et choisir une plage source continue partant de A1 dans **Paiements esup-pay**. Utiliser par exemple `A1:H3` pour les champs importés, ou `A1:J3` pour inclure deux colonnes personnelles. Donner un en-tête unique à chaque colonne de la plage. Placer le TCD en dehors de la plage appelée à grandir, par exemple à droite ou sur une autre feuille. Le plugin ajuste la dernière ligne des sources qui partent de A1 et incluent au moins A:H, tout en conservant leur dernière colonne. Les autres plages sont rafraîchies à taille fixe.
 
-Utiliser un classeur par événement. Dans **Paiements esup-pay**, ajouter les colonnes personnelles à partir de **K**, par exemple un commentaire ou une formule. Les colonnes **A:H** contiennent les données importées et **I:J** sont réservées. Les paramètres des anciens classeurs sont transférés dans la feuille **Suivi esup-pay** à la première actualisation. Les paiements conservent leur ligne lorsque le CSV change d’ordre et les nouveaux ID sont ajoutés en bas. Si un paiement disparaît de l’export, son ID et ses annotations restent sur sa ligne, avec les champs importés et le montant vidés. Pour un TCD de comptage, filtrer les lignes dont la date de transaction est vide. Pour trier les données avec leurs annotations, sélectionner la plage entière du tableau, y compris les colonnes personnelles.
+Si un paiement disparaît de l’export, son ID et ses annotations restent sur sa ligne, avec les champs importés et le montant vidés. Pour un TCD de comptage, filtrer les lignes dont la date de transaction est vide. En cas de tri, inclure les colonnes personnelles dans la plage triée.
+
 
 ## Installation 
 
