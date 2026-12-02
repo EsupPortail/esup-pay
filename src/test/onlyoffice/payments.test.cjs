@@ -168,9 +168,9 @@ test("CSV parser validates the format before the workbook is touched", () => {
     assert.throws(() => readPayments(csv("1").replace('"A; B"', '"incomplet')), /milieu/);
 });
 
-test("opening the plugin refreshes only the event linked to the workbook with its saved token", async () => {
+test("opening the plugin refreshes the global export linked to the workbook with its saved token", async () => {
     const plugin = fs.readFileSync(path.join(__dirname, "../../main/onlyoffice/plugin.js"), "utf8");
-    const source = "https://pay.example.org/api/payment-exports/1/payments.csv";
+    const source = "https://pay.example.org/api/payment-exports/all/payments.csv";
     const token = "a".repeat(43);
     const id = "12345678-1234-1234-1234-123456789abc";
     const storage = new Map([["esup-pay:onlyoffice:bearer:" + id + ":" + source, token]]);

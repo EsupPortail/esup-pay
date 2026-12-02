@@ -756,6 +756,54 @@ public class RepositoryMigrationTest {
     }
 
     @Test
+    public void globalPaymentExportIncludesAllEventsAndUsesItsOwnToken() {
+        inTransaction(() -> {
+            var first = event("First event");
+            var second = event("Second event");
+            log(amount(first, "Standard"), "00000", null).setIdtrans("GLOBAL-SUCCESS");
+            log(amount(second, "Special"), "00001", null).setIdtrans("GLOBAL-FAILURE");
+            var em = SharedEntityManagerCreator.createSharedEntityManager(context.getBean(EntityManagerFactory.class));
+            var controller = new org.esupportail.pay.web.admin.PaymentExportController(logs,
+                new org.esupportail.pay.web.admin.CsvController(), "https://pay.example.org");
+            org.springframework.test.util.ReflectionTestUtils.setField(controller, "entities", em);
+            var eventModel = new org.springframework.ui.ExtendedModelMap();
+            var globalModel = new org.springframework.ui.ExtendedModelMap();
+            var response = new org.springframework.mock.web.MockHttpServletResponse();
+            java.security.Principal admin = () -> "admin";
+            controller.generate(first.getId(), admin, eventModel, response);
+            controller.generateGlobal(admin, globalModel, response);
+            String scopedBearer = (String) eventModel.get("authorization");
+            String globalBearer = (String) globalModel.get("authorization");
+            assertEquals("https://pay.example.org/api/payment-exports/all/payments.csv", globalModel.get("exportUrl"));
+            try {
+                response = new org.springframework.mock.web.MockHttpServletResponse();
+                controller.downloadGlobal(scopedBearer, response);
+                assertEquals(401, response.getStatus());
+
+                response = new org.springframework.mock.web.MockHttpServletResponse();
+                controller.download(first.getId(), globalBearer, response);
+                assertEquals(401, response.getStatus());
+
+                response = new org.springframework.mock.web.MockHttpServletResponse();
+                controller.downloadGlobal(globalBearer, response);
+                assertEquals(200, response.getStatus());
+                assertTrue(response.getContentAsString().contains("GLOBAL-SUCCESS"));
+                assertTrue(response.getContentAsString().contains("GLOBAL-FAILURE"));
+
+                controller.revokeGlobal(admin);
+                response = new org.springframework.mock.web.MockHttpServletResponse();
+                controller.downloadGlobal(globalBearer, response);
+                assertEquals(401, response.getStatus());
+                response = new org.springframework.mock.web.MockHttpServletResponse();
+                controller.download(first.getId(), scopedBearer, response);
+                assertEquals(200, response.getStatus());
+            } catch (java.io.IOException e) {
+                throw new AssertionError(e);
+            }
+        });
+    }
+
+    @Test
     public void eventFeesTotalUsesAllFilteredPagesAndExcludesOtherEvents() {
         inTransaction(() -> {
             var evt = event("Event");

@@ -23,9 +23,9 @@
       xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
       xmlns:th="http://www.thymeleaf.org">
 <div layout:fragment="content">
-    <h3 th:text="#{payment_export_title}"></h3>
-    <p th:text="${payEvt.title.labelLocales['fr'].translation}"></p>
-    <p th:text="#{payment_export_help}"></p>
+    <h3 th:text="${globalExport} ? #{payment_export_global_title} : #{payment_export_title}"></h3>
+    <p th:if="${payEvt != null}" th:text="${payEvt.title.labelLocales['fr'].translation}"></p>
+    <p th:text="${globalExport} ? #{payment_export_global_help} : #{payment_export_help}"></p>
 
     <div class="form-group">
         <label for="payment-export-url" th:text="#{payment_export_url}"></label>
@@ -40,15 +40,15 @@
     <p th:if="${expiresOn}" th:text="#{payment_export_expires(${expiresOn})}"></p>
 
     <form method="post" class="form-inline"
-          th:action="@{/admin/evts/{id}/fees/payment-export(id=${payEvt.id})}">
+          th:action="@{${settingsPath}}">
         <p th:if="${expiresOn}" th:text="#{payment_export_replace_help}"></p>
         <button type="submit" class="btn btn-primary"
                 th:text="${expiresOn} ? #{payment_export_replace} : #{payment_export_generate}"></button>
     </form>
     <form th:if="${expiresOn}" method="post" class="form-inline"
-          th:action="@{/admin/evts/{id}/fees/payment-export/revoke(id=${payEvt.id})}">
+          th:action="@{${settingsPath + '/revoke'}}">
         <button type="submit" class="btn btn-default" th:text="#{payment_export_revoke}"></button>
     </form>
-    <a th:href="@{/admin/evts/{id}/fees(id=${payEvt.id})}" th:text="#{payment_export_back}"></a>
+    <a th:href="@{${globalExport ? '/admin/fees' : '/admin/evts/' + payEvt.id + '/fees'}}" th:text="#{payment_export_back}"></a>
 </div>
 </html>

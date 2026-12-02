@@ -52,6 +52,8 @@ Le connecteur appelle l’URL par GET avec l’en-tête `Authorization: Bearer <
 
 Chaque usager dispose d’un jeton par événement, valable 90 jours. Il est affiché à sa création et son titulaire peut le remplacer ou le révoquer depuis le même écran sans affecter les autres usagers. Les anciens jetons partagés par événement cessent de fonctionner après la mise à jour. Chaque usager doit générer son jeton et le saisir dans le plugin. Sur un poste partagé, utiliser des profils de navigateur distincts ou laisser l’enregistrement du jeton désactivé. Le proxy doit transmettre l’en-tête `Authorization` jusqu’à esup-pay et laisser la route `/api/payment-exports/*/payments.csv` atteindre l’application sans imposer de session SSO. Un connecteur côté serveur peut appeler directement cette route et y conserver le jeton.
 
+Les administrateurs disposent aussi d’un **export ONLYOFFICE de toutes les transactions** dans la liste globale des transactions. Le jeton global est personnel et distinct des jetons par événement. L’export couvre tous les événements et inclut les transactions en échec. La colonne `montant` de cet export représente donc aussi des montants de tentatives de paiement.
+
 #### Plugin ONLYOFFICE Docs
 
 Le plugin esup-pay cible ONLYOFFICE Docs 9.1 ou ultérieur. Le WAR sert son manifeste et ses fichiers à partir de `/resources/onlyoffice/`. Pour essayer le plugin depuis Seafile, ouvrir un XLSX en édition puis ouvrir la console du navigateur. Dans le menu des contextes d’exécution JavaScript, quitter le contexte principal de Seafile (souvent nommé `top`) et sélectionner `frameEditor`, le contexte de l’iframe de l’éditeur ONLYOFFICE.

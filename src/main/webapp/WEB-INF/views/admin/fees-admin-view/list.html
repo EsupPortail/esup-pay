@@ -22,6 +22,7 @@
       th:lang="${#locale}"
       xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
       xmlns:sd="http://www.thymeleaf.org/spring-data"
+      xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity5"
       xmlns:th="http://www.thymeleaf.org">
 <div layout:fragment="content">
   <div>
@@ -32,6 +33,8 @@
         <a th:if="${payEvt != null and (listAllTxEvts == null or !listAllTxEvts)}" class="btn btn-default"
            th:href="@{/admin/evts/{id}/fees/payment-export(id=${payEvt.id})}"
            th:text="#{payment_export_title}"></a>
+        <a th:if="${listAllTxEvts}" sec:authorize="hasRole('ADMIN')" class="btn btn-default"
+           th:href="@{/admin/fees/payment-export}" th:text="#{payment_export_global_title}"></a>
         <div class="row" id="pl_org_esupportail_pay_domain_PayTransactionLog">
                 <th:block th:if="${listAllTxEvts == null || !listAllTxEvts}">
                     <h3>

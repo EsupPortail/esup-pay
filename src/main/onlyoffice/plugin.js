@@ -24,7 +24,7 @@ function exportUrl(value) {
         throw new Error("Collez l’URL HTTPS affichée par esup-pay.");
     }
     if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash
-        || !/\/api\/payment-exports\/\d+\/payments\.csv$/.test(url.pathname)) {
+        || !/\/api\/payment-exports\/(?:\d+|all)\/payments\.csv$/.test(url.pathname)) {
         throw new Error("Collez l’URL HTTPS affichée par esup-pay.");
     }
     return url.href;
