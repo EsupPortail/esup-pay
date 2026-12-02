@@ -153,6 +153,10 @@ function refreshPayments(source, token) {
         if (result.pivotErrors) {
             status.textContent += " " + result.pivotErrors + " TCD en erreur. Vérifiez leur plage et leurs droits d’édition.";
         }
+        if (result.pivotsWithoutHeaders) {
+            status.textContent += " " + result.pivotsWithoutHeaders
+                + " TCD ignoré(s). Renseignez les en-têtes vides dans leur plage source.";
+        }
     };
 
     // Le verrou est partagé entre les onglets du même navigateur et de la même origine.

@@ -151,6 +151,7 @@ function updateWorkbook() {
     }
     let pivots = 0;
     let pivotErrors = 0;
+    let pivotsWithoutHeaders = 0;
     // Une plage avec au moins une ligne sous les en-têtes garde les champs du TCD sur un export vide.
     const pivotLastRow = Math.max(2, lastRow);
     for (const pivot of Api.GetAllPivotTables()) {
@@ -158,6 +159,15 @@ function updateWorkbook() {
             const current = pivot.GetSource();
             if (!current || current.GetWorksheet().GetName() !== "Paiements esup-pay") continue;
             const address = current.GetAddress(true, true, "xlA1", false).replace(/\$/g, "");
+            const bounds = /^([A-Z]+)(\d+):([A-Z]+)\d+$/i.exec(address);
+            if (bounds) {
+                const [, firstColumn, headerRow, lastColumn] = bounds;
+                const labels = paid.GetRange(firstColumn + headerRow + ":" + lastColumn + headerRow).GetValue();
+                if ([labels].flat(2).some(label => label == null || String(label).trim() === "")) {
+                    pivotsWithoutHeaders++;
+                    continue;
+                }
+            }
             const data = /^A1:([H-Z]|[A-Z]{2,3})(\d+)$/i.exec(address);
             if (data && Number(data[2]) !== pivotLastRow) {
                 // Le changement de source actualise déjà le cache du TCD.
@@ -170,5 +180,5 @@ function updateWorkbook() {
             pivotErrors++;
         }
     }
-    return { imported: payments.length, added, pivots, pivotErrors, formulaErrors };
+    return { imported: payments.length, added, pivots, pivotErrors, pivotsWithoutHeaders, formulaErrors };
 }

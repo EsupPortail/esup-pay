@@ -88,6 +88,7 @@ test("refresh keeps checks by ID through reordering, removal and return", () => 
     assert.equal(vm.runInContext("readWorkbookSource().source", context), source);
     payments.GetRange("I1").SetValue("Vérifié");
     payments.GetRange("I2").SetValue("☑");
+    payments.GetRange("J1").SetValue("Catégorie");
     payments.GetRange("K1").SetValue("Commentaire");
     payments.GetRange("K2").SetValue("Pointé");
     payments.GetRange("L1").SetValue("Euros");
@@ -132,9 +133,15 @@ test("refresh keeps checks by ID through reordering, removal and return", () => 
     assert.equal(updated.pivotErrors, 0);
     assert.equal(observedAmount, 1200);
     assert.deepEqual(refreshes, ["A1:H4"]);
+    payments.GetRange("J1").SetValue("");
+    const incompletePivotSource = sync(source, "1234567890123456789", "0003", "0001");
+    assert.equal(incompletePivotSource.pivots, 1);
+    assert.equal(incompletePivotSource.pivotsWithoutHeaders, 1);
+    assert.equal(customRefreshes, 0);
+    payments.GetRange("J1").SetValue("Catégorie");
     assert.equal(sync(source, "1234567890123456789", "0003", "0001").pivots, 2);
     assert.equal(customRefreshes, 1);
-    assert.deepEqual(refreshes, ["A1:H4", "A1:H4"]);
+    assert.deepEqual(refreshes, ["A1:H4", "A1:H4", "A1:H4"]);
     assert.equal(payments.GetRange("H2").GetValue(), "0001");
     assert.equal(payments.GetRange("K2").GetValue(), "Pointé");
     assert.equal(payments.GetRange("L2").GetFormula(), "=G2/100");
