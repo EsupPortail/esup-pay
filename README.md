@@ -54,11 +54,11 @@ Chaque usager dispose d’un jeton par événement, valable 90 jours. Il est aff
 
 Les administrateurs disposent aussi d’un **export CSV en ligne de toutes les transactions** dans la liste globale des transactions. Le jeton global est personnel et distinct des jetons par événement. L’export couvre tous les événements et inclut les transactions en échec. La colonne `montant` de cet export représente donc aussi des montants de tentatives de paiement.
 
-#### Plugin ONLYOFFICE Docs
+#### Suivi CSV pour ONLYOFFICE Docs
 
 Le plugin est un client de cet export CSV. Tout autre client HTTP capable d’envoyer l’en-tête `Authorization` peut aussi utiliser cette URL.
 
-Le plugin esup-pay cible ONLYOFFICE Docs 9.1 ou ultérieur. Le WAR sert son manifeste et ses fichiers à partir de `/resources/onlyoffice/`. Pour essayer le plugin depuis Seafile, ouvrir un XLSX en édition puis ouvrir la console du navigateur. Dans le menu des contextes d’exécution JavaScript, quitter le contexte principal de Seafile (souvent nommé `top`) et sélectionner `frameEditor`, le contexte de l’iframe de l’éditeur ONLYOFFICE.
+Le plugin Suivi CSV cible ONLYOFFICE Docs 9.1 ou ultérieur. Le WAR sert son manifeste et ses fichiers à partir de `/resources/onlyoffice/`. Pour essayer le plugin depuis Seafile, ouvrir un XLSX en édition puis ouvrir la console du navigateur. Dans le menu des contextes d’exécution JavaScript, quitter le contexte principal de Seafile (souvent nommé `top`) et sélectionner `frameEditor`, le contexte de l’iframe de l’éditeur ONLYOFFICE.
 
 Exécuter la commande suivante dans ce contexte en remplaçant le domaine par celui d’esup-pay. Si esup-pay est déployé sous un préfixe, l’ajouter avant `/resources`.
 
@@ -76,7 +76,7 @@ Pour une installation depuis une archive, générer le fichier depuis la racine 
 
 ```sh
 mkdir -p target
-(cd src/main/onlyoffice && zip ../../../target/esup-pay-onlyoffice.plugin config.json index.html payments.js plugin.js icon.png icon@2x.png translations/langs.json)
+(cd src/main/onlyoffice && zip ../../../target/onlyoffice-esup-csv-tracking.plugin config.json index.html payments.js plugin.js icon.png icon@2x.png translations/langs.json)
 ```
 
 L’administrateur ONLYOFFICE Docs peut déployer les fichiers dans un sous-dossier de `sdkjs-plugins` ou déclarer l’URL du manifeste dans `editorConfig.plugins.pluginsData`. Voir le [guide d’installation ONLYOFFICE Docs](https://api.onlyoffice.com/docs/plugins/development-workflow/installing-and-testing/docs-on-premises-installation).
@@ -87,7 +87,7 @@ Si le plugin et esup-pay ont des origines différentes, configurer `esup-pay.onl
 esup-pay.onlyoffice-origins=https://onlyoffice.example.org
 ```
 
-Dans un XLSX ouvert en édition, sélectionner **Plugins → esup-pay**, coller l’URL et le jeton, puis cliquer sur **Actualiser les paiements**. Pour un nouveau classeur, le plugin regroupe ses données sur la feuille **Paiements esup-pay**.
+Dans un XLSX ouvert en édition, sélectionner **Plugins → Suivi CSV**, choisir le profil **Esup-Pay**, coller l’URL et le jeton, puis cliquer sur **Actualiser les paiements**. Pour un nouveau classeur, le plugin regroupe ses données sur la feuille **Paiements esup-pay**.
 
 | Zone | Contenu |
 | --- | --- |
@@ -98,6 +98,12 @@ Dans un XLSX ouvert en édition, sélectionner **Plugins → esup-pay**, coller 
 À chaque actualisation, les paiements déjà connus conservent leur ligne et les nouveaux ID sont ajoutés en bas. Les saisies personnelles restent associées à leur ID. Lorsqu’une colonne personnelle porte un en-tête et que sa dernière ligne de paiement contient une formule, le plugin la recopie dans les cellules vides des nouvelles lignes. ONLYOFFICE ajuste les références relatives comme lors d’une copie manuelle.
 
 Le plugin utilise le format d’export esup-pay à huit colonnes. Commencer dans un nouveau classeur pour cette version.
+
+**Autres CSV.** Choisir **Autre CSV**, saisir l’URL HTTPS directe et le jeton Bearer, puis cliquer sur **Analyser le CSV**. Le plugin propose un séparateur (virgule, point-virgule ou tabulation) et affiche un aperçu. Choisir la colonne qui identifie chaque ligne de façon stable et, si nécessaire, les colonnes à lire comme des nombres. Les autres colonnes, dont la clé, restent au format texte.
+
+Le classeur partage les réglages via la feuille **Configuration suivi CSV**. Les données se trouvent dans **Suivi CSV**. Ajouter les annotations à droite des colonnes importées. Les utilisateurs du classeur fournissent chacun leur jeton. L’enregistrement facultatif du jeton se fait dans leur navigateur pour cette URL et ce classeur.
+
+Le plugin rapproche les colonnes par leur en-tête et les lignes par leur clé. Les nouvelles colonnes sont signalées et ignorées pour préserver la disposition de la feuille. La disparition d’une colonne configurée bloque l’écriture. L’assistant permet de choisir si les lignes absentes du flux conservent leurs données. Le serveur du CSV doit autoriser l’origine du plugin et l’en-tête `Authorization` lorsque les origines diffèrent.
 
 **Actualisation à l’ouverture.** Ajouter le GUID du plugin à `editorConfig.plugins.autostart` dans l’intégration ONLYOFFICE, pour les classeurs concernés. Si l’intégration gère aussi le chargement du plugin, déclarer le manifeste dans `pluginsData`.
 
@@ -182,6 +188,15 @@ lancement si nécessaire. La base configurée pour l'application n'est pas utili
 La suite couvre les filtres, la pagination, le cloisonnement par événement, les
 permissions métier, les statistiques SQL PostgreSQL, les réservations et limites
 de paiement, les requêtes d'archivage, les logos BLOB et les conflits de version.
+Le parcours du panneau Suivi CSV est testé dans Chromium avec un hôte ONLYOFFICE simulé.
+
+```bash
+cd e2e
+npm ci
+npx playwright install chromium
+npx playwright test -c csv-tracking.config.js
+```
+
 Les tests MockMvc vérifient les paramètres HTTP et le contenu des exports CSV ;
 ils ne chargent pas la chaîne de sécurité et ne rendent pas les vues Thymeleaf.
 Le rendu navigateur, le JavaScript, CAS et les échanges réels avec Paybox restent

@@ -1,10 +1,11 @@
 {
-  "name": "esup-pay",
+  "name": "Suivi CSV",
+  "nameLocale": { "en": "CSV Tracking", "fr": "Suivi CSV" },
   "guid": "asc.{D6A6E8CB-8351-4A58-9C00-F08E2FC43AB2}",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "variations": [
     {
-      "description": "Actualiser les paiements esup-pay",
+      "description": "Actualiser un CSV en ligne en conservant les annotations",
       "url": "index.html",
       "icons": ["icon.png", "icon@2x.png"],
       "type": "panel",
