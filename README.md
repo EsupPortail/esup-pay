@@ -44,17 +44,19 @@ Logo, Titre, CAS, LDAP, Paybox :
 Pour des configurations avancées, il est également possible de modifier les fichiers xml Spring tels que par exemple src/main/resources/META-INF/spring/applicationContextPaybox.xml (pour définir plusieurs comptes paybox par exemple).
 
 
-### Export des paiements pour ONLYOFFICE
+### Export CSV en ligne
 
-Dans la liste des paiements d’un événement, chaque usager autorisé à consulter les paiements peut ouvrir **Export ONLYOFFICE** et générer son jeton personnel. L’écran affiche l’URL et la valeur de l’en-tête `Authorization` à configurer dans le connecteur. L’URL est construite à partir de la valeur publique HTTPS de `esup-pay.url`.
+Dans la liste des paiements d’un événement, chaque usager autorisé à consulter les paiements peut ouvrir **Export CSV en ligne** et générer son jeton personnel. L’écran affiche l’URL et la valeur de l’en-tête `Authorization` à configurer dans le connecteur. L’URL est construite à partir de la valeur publique HTTPS de `esup-pay.url`.
 
 Le connecteur appelle l’URL par GET avec l’en-tête `Authorization: Bearer <jeton>`. La réponse contient les paiements réussis de l’événement en CSV UTF-8 séparé par des points-virgules. Importez la colonne `ID transaction` comme du texte pour conserver les identifiants tels quels. Un jeton manquant, invalide ou expiré donne une réponse HTTP 401.
 
 Chaque usager dispose d’un jeton par événement, valable 90 jours. Il est affiché à sa création et son titulaire peut le remplacer ou le révoquer depuis le même écran sans affecter les autres usagers. Les anciens jetons partagés par événement cessent de fonctionner après la mise à jour. Chaque usager doit générer son jeton et le saisir dans le plugin. Sur un poste partagé, utiliser des profils de navigateur distincts ou laisser l’enregistrement du jeton désactivé. Le proxy doit transmettre l’en-tête `Authorization` jusqu’à esup-pay et laisser la route `/api/payment-exports/*/payments.csv` atteindre l’application sans imposer de session SSO. Un connecteur côté serveur peut appeler directement cette route et y conserver le jeton.
 
-Les administrateurs disposent aussi d’un **export ONLYOFFICE de toutes les transactions** dans la liste globale des transactions. Le jeton global est personnel et distinct des jetons par événement. L’export couvre tous les événements et inclut les transactions en échec. La colonne `montant` de cet export représente donc aussi des montants de tentatives de paiement.
+Les administrateurs disposent aussi d’un **export CSV en ligne de toutes les transactions** dans la liste globale des transactions. Le jeton global est personnel et distinct des jetons par événement. L’export couvre tous les événements et inclut les transactions en échec. La colonne `montant` de cet export représente donc aussi des montants de tentatives de paiement.
 
 #### Plugin ONLYOFFICE Docs
+
+Le plugin est un client de cet export CSV. Tout autre client HTTP capable d’envoyer l’en-tête `Authorization` peut aussi utiliser cette URL.
 
 Le plugin esup-pay cible ONLYOFFICE Docs 9.1 ou ultérieur. Le WAR sert son manifeste et ses fichiers à partir de `/resources/onlyoffice/`. Pour essayer le plugin depuis Seafile, ouvrir un XLSX en édition puis ouvrir la console du navigateur. Dans le menu des contextes d’exécution JavaScript, quitter le contexte principal de Seafile (souvent nommé `top`) et sélectionner `frameEditor`, le contexte de l’iframe de l’éditeur ONLYOFFICE.
 
