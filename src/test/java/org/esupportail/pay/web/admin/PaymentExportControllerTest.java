@@ -30,6 +30,7 @@ import org.esupportail.pay.domain.PaymentExportToken;
 import org.esupportail.pay.repository.PayTransactionLogRepository;
 import org.esupportail.pay.security.PaymentExportCorsFilter;
 import org.junit.Test;
+import org.springframework.http.MediaType;
 import org.springframework.data.domain.SliceImpl;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -79,6 +80,8 @@ public class PaymentExportControllerTest {
             .header("Access-Control-Request-Headers", "authorization")).andReturn().getResponse();
         assertEquals(200, preflight.getStatus());
         assertEquals(pluginOrigin, preflight.getHeader("Access-Control-Allow-Origin"));
+        assertEquals("GET", preflight.getHeader("Access-Control-Allow-Methods"));
+        assertEquals("authorization", preflight.getHeader("Access-Control-Allow-Headers"));
         assertEquals(403, mvc.perform(options(path).header("Origin", "https://other.example.org")
             .header("Access-Control-Request-Method", "GET")
             .header("Access-Control-Request-Headers", "authorization")).andReturn().getResponse().getStatus());
@@ -94,6 +97,15 @@ public class PaymentExportControllerTest {
             .andReturn().getResponse();
         assertEquals(200, download.getStatus());
         assertEquals(pluginOrigin, download.getHeader("Access-Control-Allow-Origin"));
+        assertEquals(MediaType.parseMediaType("text/csv;charset=UTF-8"),
+            MediaType.parseMediaType(download.getContentType()));
+        assertEquals("no-store", download.getHeader("Cache-Control"));
+
+        var unauthorized = mvc.perform(get(path).header("Origin", pluginOrigin))
+            .andReturn().getResponse();
+        assertEquals(401, unauthorized.getStatus());
+        assertEquals(pluginOrigin, unauthorized.getHeader("Access-Control-Allow-Origin"));
+        assertEquals("Bearer", unauthorized.getHeader("WWW-Authenticate"));
 
         var second = new ExtendedModelMap();
         controller.generate(1L, () -> "bob", second, new MockHttpServletResponse());

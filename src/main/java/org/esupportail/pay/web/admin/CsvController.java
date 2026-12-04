@@ -65,7 +65,8 @@ public class CsvController {
 	private final Logger log = LoggerFactory.getLogger(getClass());
 	private static final DateTimeFormatter CSV_DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final String SPREADSHEET_SEPARATOR = ";";
-    private static final Pattern FORMULA_PREFIX = Pattern.compile("^[\\s\\p{Cntrl}]*[=+@-]");
+    private static final Pattern FORMULA_PREFIX = Pattern.compile("^[\\s\\p{Cntrl}\\uFEFF]*[=+@-]",
+        Pattern.UNICODE_CHARACTER_CLASS);
 
 	@Resource
     PayTransactionLogRepository payTransactionLogRepository;

@@ -39,15 +39,17 @@ public class CsvExportTest {
         var response = new MockHttpServletResponse();
         var transaction = log("0000123");
         transaction.setField1("Équipe; \"A\"\nParis");
-        transaction.setField2(" =1+2");
+        transaction.setField2("\u00a0\ufeff=1+2");
         transaction.setMontant("1200");
 
         new CsvController().generateSpreadsheetCsv(response,
             page -> page.getPageNumber() == 0 ? List.of(transaction) : List.of());
 
         assertEquals(StandardCharsets.UTF_8, java.nio.charset.Charset.forName(response.getCharacterEncoding()));
-        assertTrue(response.getContentAsString().endsWith(
-            "\"Équipe; \"\"A\"\"\nParis\";' =1+2;1200;0000123"));
+        assertEquals(
+            "Date transaction;payEvt;payEvtMontant;mail;field1;field2;montant;ID transaction\r\n"
+                + "2026-01-01 12:00:00;;;;\"Équipe; \"\"A\"\"\nParis\";'\u00a0\ufeff=1+2;1200;0000123",
+            response.getContentAsString());
     }
 
     @Test
