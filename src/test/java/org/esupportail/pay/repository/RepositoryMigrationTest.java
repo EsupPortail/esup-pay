@@ -39,6 +39,13 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.beans.MutablePropertyValues;
 import org.springframework.web.bind.WebDataBinder;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.AuthorityUtils;
+import org.springframework.security.web.FilterChainProxy;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import static org.junit.Assert.*;
 
 /** Boots every repository against an isolated database; never uses the application datasource. */
@@ -52,7 +59,7 @@ public class RepositoryMigrationTest {
     private PayTransactionLogRepository logs;
 
     @Test
-    public void webContextsStartWithBothAuthenticationProfiles() throws Exception {
+    public void webContextsEnforceAdminPermissionsWithBothAuthenticationProfiles() throws Exception {
         var servletContext = new org.springframework.mock.web.MockServletContext("src/main/webapp",
             new org.springframework.core.io.FileSystemResourceLoader());
         for (String profile : List.of("cas", "shib")) {
@@ -65,7 +72,7 @@ public class RepositoryMigrationTest {
                     "database.password=" + postgres.getPassword());
                 root.setConfigLocation("classpath*:META-INF/spring/applicationContext*.xml");
                 root.refresh();
-                root.getBean("springSecurityFilterChain");
+                assertAdminPermissions(profile, root.getBean("springSecurityFilterChain", FilterChainProxy.class));
                 mvc.setParent(root);
                 mvc.setServletContext(servletContext);
                 mvc.setConfigLocation("/WEB-INF/spring/webmvc-config.xml");
@@ -77,6 +84,50 @@ public class RepositoryMigrationTest {
         }
     }
 
+
+    // Exercise the configured URL decisions independently of SSO, CSRF and controller side effects.
+    private static void assertAdminPermissions(String profile, FilterChainProxy security) {
+        record UserCase(String name, boolean admin, boolean events, boolean stats, boolean ventilation,
+                        String... roles) {}
+        var users = List.of(
+            new UserCase("anonymous", false, false, false, false, "ROLE_ANONYMOUS"),
+            new UserCase("authenticated", false, false, false, false),
+            new UserCase("viewer", true, true, false, false, "ROLE_VIEWER"),
+            new UserCase("manager", true, true, false, false, "ROLE_MANAGER"),
+            new UserCase("global viewer", true, true, false, false, "ROLE_ALL_VIEWER"),
+            new UserCase("statistics", true, false, true, false, "ROLE_STAT"),
+            new UserCase("ventilation", true, false, false, true, "ROLE_VENTILATION"),
+            new UserCase("manager and statistics", true, true, true, false, "ROLE_MANAGER", "ROLE_STAT")
+        );
+        for (var user : users) {
+            var authorities = AuthorityUtils.createAuthorityList(user.roles());
+            Authentication auth = user.name().equals("anonymous")
+                ? new AnonymousAuthenticationToken("test", user.name(), authorities)
+                : UsernamePasswordAuthenticationToken.authenticated(user.name(), null, authorities);
+            assertAccess(profile, security, auth, "GET", "/admin", user.admin());
+            assertAccess(profile, security, auth, "GET", "/admin/evts", user.events());
+            assertAccess(profile, security, auth, "GET", "/admin/stats", user.stats());
+            assertAccess(profile, security, auth, "GET", "/admin/stats/montants", user.stats());
+            assertAccess(profile, security, auth, "GET", "/admin/ventilations", user.ventilation());
+            assertAccess(profile, security, auth, "POST", "/admin/ventilations/addExportTransactionFile", user.ventilation());
+            assertAccess(profile, security, auth, "POST", "/admin/ventilations/addExportRemiseFile", user.ventilation());
+        }
+    }
+
+    private static void assertAccess(String profile, FilterChainProxy security, Authentication auth,
+                                     String method, String path, boolean expected) {
+        String description = profile + " / " + auth.getName() + " / " + method + " " + path;
+        var request = new MockHttpServletRequest(method, path);
+        request.setServletPath(path);
+        var chain = security.getFilterChains().stream().filter(c -> c.matches(request)).findFirst()
+            .orElseThrow(() -> new AssertionError("Missing security chain for " + description));
+        var filter = chain.getFilters().stream().filter(AuthorizationFilter.class::isInstance)
+            .map(AuthorizationFilter.class::cast).findFirst()
+            .orElseThrow(() -> new AssertionError("Missing authorization filter for " + description));
+        var decision = filter.getAuthorizationManager().authorize(() -> auth, request);
+        assertNotNull(description, decision);
+        assertEquals(description, expected, decision.isGranted());
+    }
 
     /** Exercises Spring Data's Hibernate-specific native parameter binding path. */
     public interface NativeQueryProbe extends org.springframework.data.repository.Repository<PayTransactionLog, Long> {
