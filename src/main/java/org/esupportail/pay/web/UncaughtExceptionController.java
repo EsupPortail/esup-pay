@@ -34,6 +34,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.servlet.ModelAndView;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @ControllerAdvice
 @Controller
@@ -73,7 +74,7 @@ public class UncaughtExceptionController {
 		if(ex instanceof DataAccessException) {
 			log.error("Request: " + url + " raised " + ex.getMessage());
 			mav.setViewName("dataAccessFailure");
-		} else if(ex instanceof EntityNotFoundException) {
+		} else if(ex instanceof EntityNotFoundException | ex instanceof NoResourceFoundException) {
 			log.warn("Request: " + url + " raised " + ex.getMessage());
 			mav.setViewName("resourceNotFound");
 		} else {
