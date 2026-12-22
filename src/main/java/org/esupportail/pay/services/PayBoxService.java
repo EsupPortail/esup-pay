@@ -291,7 +291,7 @@ public class PayBoxService {
     private boolean isPayboxActionUrlAvailable(String payboxActionUrl) {
         try {
             URL url = new URL(payboxActionUrl);
-            URL url2test = new URL(String.format("%s://%s/load.html", url.getProtocol(), url.getHost()));
+            URL url2test = new URL(url, "/load.html");
             URLConnection connection = url2test.openConnection();
             connection.connect();
             connection.getInputStream().read();

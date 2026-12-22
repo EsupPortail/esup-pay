@@ -36,8 +36,8 @@
 		<!-- Configure these elements to secure URIs in your application -->
 		<intercept-url pattern="/login/impersonate" access="hasRole('ROLE_SU')"/>
 		<intercept-url access="hasRole('ROLE_ALL_VIEWER') or hasRole('ROLE_MANAGER') or hasRole('ROLE_VIEWER') or hasRole('ROLE_STAT') or hasRole('ROLE_VENTILATION')" pattern="/admin" />
-		<intercept-url access="hasRole('ROLE_STAT')" pattern="/admin/stats" />
-		<intercept-url access="hasRole('ROLE_VENTILATION')" pattern="/admin/ventilations" />
+		<intercept-url access="hasRole('ROLE_STAT')" pattern="/admin/stats/**" />
+		<intercept-url access="hasRole('ROLE_VENTILATION')" pattern="/admin/ventilations/**" />
 		<intercept-url access="hasRole('ROLE_ALL_VIEWER') or hasRole('ROLE_MANAGER') or hasRole('ROLE_VIEWER')" pattern="/admin/**" />
 		<!-- The export controller authenticates this GET using the event Bearer token. -->
 		<intercept-url access="permitAll" method="GET" pattern="/api/payment-exports/*/payments.csv" />
