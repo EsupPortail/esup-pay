@@ -42,14 +42,14 @@
     	</mvc:resource-chain>
     </mvc:resources>   
     
-    <mvc:resources location="/webjars/" mapping="/webjars/**"  order="2">
+    <mvc:resources location="classpath:/META-INF/resources/webjars/" mapping="/webjars/**"  order="2">
         <mvc:cache-control cache-public="true" max-age="86400"/>
         <mvc:resource-chain resource-cache="true">
             <mvc:resolvers>
                 <mvc:version-resolver>
     				<mvc:content-version-strategy patterns="/**"/>
     			</mvc:version-resolver>
-            	<bean class="org.springframework.web.servlet.resource.WebJarsResourceResolver"/>
+                <bean class="org.springframework.web.servlet.resource.LiteWebJarsResourceResolver"/>
         	</mvc:resolvers>
         </mvc:resource-chain>
     </mvc:resources> 
@@ -73,11 +73,6 @@
     <!-- Handle browser "Accept-Language" HTTP header + store in session any forced choice (via footer links) -->
     <bean class="org.springframework.web.servlet.i18n.SessionLocaleResolver" id="localeResolver"/>
 
-    <!-- Resolves localized <theme_name>.properties files in the classpath to allow for theme support -->
-    <bean class="org.springframework.ui.context.support.ResourceBundleThemeSource" id="themeSource"/>
-
-    <!-- Store preferred theme configuration in a cookie -->
-    <bean class="org.springframework.web.servlet.theme.CookieThemeResolver" id="themeResolver" p:cookieName="theme" p:defaultThemeName="standard"/>
 
     <!-- Thymeleaf integration with Spring MVC : Decide which view should be handled by THymeleaf and configure how the
          template is sent to the browser -->
@@ -129,7 +124,6 @@
 
     <!-- Register "global" interceptor beans to apply to all registered HandlerMappings -->
     <mvc:interceptors>
-        <bean class="org.springframework.web.servlet.theme.ThemeChangeInterceptor"/>
         <bean class="org.springframework.web.servlet.i18n.LocaleChangeInterceptor" p:paramName="lang"/>
         <bean class="org.esupportail.pay.web.ConfigInterceptor" autowire="constructor" />
     </mvc:interceptors>

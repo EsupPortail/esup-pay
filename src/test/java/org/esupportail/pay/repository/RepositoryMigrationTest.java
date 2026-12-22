@@ -51,6 +51,33 @@ public class RepositoryMigrationTest {
     private PayEvtMontantRepository amounts;
     private PayTransactionLogRepository logs;
 
+    @Test
+    public void webContextsStartWithBothAuthenticationProfiles() throws Exception {
+        var servletContext = new org.springframework.mock.web.MockServletContext("src/main/webapp",
+            new org.springframework.core.io.FileSystemResourceLoader());
+        for (String profile : List.of("cas", "shib")) {
+            try (var root = new org.springframework.web.context.support.XmlWebApplicationContext();
+                 var mvc = new org.springframework.web.context.support.XmlWebApplicationContext()) {
+                root.setServletContext(servletContext);
+                root.getEnvironment().setActiveProfiles(profile);
+                org.springframework.test.context.support.TestPropertySourceUtils.addInlinedPropertiesToEnvironment(root,
+                    "database.url=" + postgres.getJdbcUrl(), "database.username=" + postgres.getUsername(),
+                    "database.password=" + postgres.getPassword());
+                root.setConfigLocation("classpath*:META-INF/spring/applicationContext*.xml");
+                root.refresh();
+                root.getBean("springSecurityFilterChain");
+                mvc.setParent(root);
+                mvc.setServletContext(servletContext);
+                mvc.setConfigLocation("/WEB-INF/spring/webmvc-config.xml");
+                mvc.refresh();
+                var client = org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup(mvc).build();
+                client.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/webjars/jquery/jquery.min.js"))
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+            }
+        }
+    }
+
+
     /** Exercises Spring Data's Hibernate-specific native parameter binding path. */
     public interface NativeQueryProbe extends org.springframework.data.repository.Repository<PayTransactionLog, Long> {
         @org.springframework.data.jpa.repository.Query(value = "select cast(:value as varchar)", nativeQuery = true)

@@ -19,8 +19,8 @@ Cette application utilise CAS+LDAP pour autoriser uniquement certains membres de
 * un LDAP avec un groupe regroupant les administrateurs de l'application esup-pay qui pourront créer des évènements esup-pay - ce groupe peut-être un posixGroup ou un groupOfNames
 * un compte Paybox - esup-pay utilise l'intégration paybox version hmac (sans module cgi) - il faut donc un compte paybox avec un hmac de configuré. 
 * une base de données PostgreSQL
-* JDK 17
-* Tomcat 10
+* JDK 21
+* Tomcat 11
 
 Précisions supplémentaires : 
 * esup-pay est complètement indépendant de l'ENT esup-uportal
@@ -75,10 +75,10 @@ Pour l’actualisation à l’ouverture, ajouter `asc.{D6A6E8CB-8351-4A58-9C00-F
 ## Installation 
 
 ### Pré-requis
-* Java OpenJDK 17 : le mieux est de l'installer via le système de paquets de votre linux.
+* Java OpenJDK 21 : le mieux est de l'installer via le système de paquets de votre linux.
 * Maven : le mieux est de l'installer via le système de paquets de votre linux.
 * Postgresql (15, ...) : le mieux est de l'installer via le système de paquets de votre linux.
-* Tomcat (Tomcat 10)
+* Tomcat (Tomcat 11)
 
 ### PostgreSQL
 * pg_hba.conf : ajout de 
