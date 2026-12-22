@@ -54,12 +54,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 @RequestMapping("/admin/csv")
 @Controller
 @Transactional
-public class CsvController {
-
-    @ModelAttribute("filter")
-    public PayTransactionLogFilter transactionFilter() {
-        return PayTransactionLogFilter.builder().successfulOnly(true).build();
-    }
+public class CsvController extends TransactionFilterController {
 
 
 	private final Logger log = LoggerFactory.getLogger(getClass());

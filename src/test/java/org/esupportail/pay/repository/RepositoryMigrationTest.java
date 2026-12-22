@@ -46,6 +46,9 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.web.FilterChainProxy;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.web.servlet.MockMvc;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.junit.Assert.*;
 
 /** Boots every repository against an isolated database; never uses the application datasource. */
@@ -60,9 +63,9 @@ public class RepositoryMigrationTest {
 
     @Test
     public void webContextsEnforceAdminPermissionsWithBothAuthenticationProfiles() throws Exception {
-        var servletContext = new org.springframework.mock.web.MockServletContext("src/main/webapp",
-            new org.springframework.core.io.FileSystemResourceLoader());
         for (String profile : List.of("cas", "shib")) {
+            var servletContext = new org.springframework.mock.web.MockServletContext("src/main/webapp",
+                new org.springframework.core.io.FileSystemResourceLoader());
             try (var root = new org.springframework.web.context.support.XmlWebApplicationContext();
                  var mvc = new org.springframework.web.context.support.XmlWebApplicationContext()) {
                 root.setServletContext(servletContext);
@@ -78,12 +81,35 @@ public class RepositoryMigrationTest {
                 mvc.setConfigLocation("/WEB-INF/spring/webmvc-config.xml");
                 mvc.refresh();
                 var client = org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup(mvc).build();
+                assertTransactionFilterBinding(client);
                 client.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/webjars/jquery/jquery.min.js"))
                     .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
             }
         }
     }
 
+
+    private static void assertTransactionFilterBinding(MockMvc client) throws Exception {
+        var previous = SecurityContextHolder.getContext();
+        var context = SecurityContextHolder.createEmptyContext();
+        var viewer = org.springframework.security.core.userdetails.User.withUsername("viewer")
+            .password("unused").roles("ALL_VIEWER").build();
+        context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
+            viewer, null, viewer.getAuthorities()));
+        SecurityContextHolder.setContext(context);
+        try {
+            for (String mail : new String[]{null, "payer@example.org"}) {
+                var request = get("/admin/fees").header("mail", "viewer@example.org");
+                if (mail != null) request.param("mail", mail);
+                var result = client.perform(request).andReturn();
+                var filter = (PayTransactionLogFilter) result.getModelAndView().getModel().get("filter");
+                assertNotNull(filter);
+                assertEquals(mail, filter.getMail());
+            }
+        } finally {
+            SecurityContextHolder.setContext(previous);
+        }
+    }
 
     // Exercise the configured URL decisions independently of SSO, CSRF and controller side effects.
     private static void assertAdminPermissions(String profile, FilterChainProxy security) {

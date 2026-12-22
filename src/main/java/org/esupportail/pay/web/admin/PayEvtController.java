@@ -76,12 +76,7 @@ import org.springframework.web.util.WebUtils;
 @RequestMapping("/admin/evts")
 @Controller
 @Transactional
-public class PayEvtController {
-
-    @ModelAttribute("filter")
-    public PayTransactionLogFilter transactionFilter() {
-        return PayTransactionLogFilter.builder().successfulOnly(true).build();
-    }
+public class PayEvtController extends TransactionFilterController {
 
 
 	private final Logger log = LoggerFactory.getLogger(getClass());

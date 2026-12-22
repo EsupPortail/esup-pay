@@ -44,12 +44,7 @@ import java.util.List;
 @RequestMapping("/admin/fees")
 @Controller
 @Transactional
-public class PayTransactionLogController {
-
-    @ModelAttribute("filter")
-    public PayTransactionLogFilter transactionFilter() {
-        return PayTransactionLogFilter.builder().successfulOnly(true).build();
-    }
+public class PayTransactionLogController extends TransactionFilterController {
 
 
 	@Resource
